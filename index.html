@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Scan</title>
+<meta name="theme-color" content="#0f1720">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#0f1720;--card:#18222e;--card2:#1f2b39;--text:#e8eef5;--muted:#8da0b3;--line:#2a3746;
+--accent:#3b9eff;--green:#22c55e;--red:#ef4444;--yellow:#facc15;--orange:#f59e0b}
+body.light{--bg:#f3f5f8;--card:#fff;--card2:#eef2f6;--text:#14202c;--muted:#5d6f80;--line:#dbe2ea;
+--accent:#0b72e7;--green:#15803d;--red:#dc2626;--yellow:#a16207;--orange:#c2410c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:76px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 14px 8px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1}
+.iconbtn{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:7px 10px;font-size:15px}
+main{max-width:640px;margin:0 auto;padding:12px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.badge{background:var(--card2);color:var(--muted);border-radius:20px;padding:1px 9px;font-size:12px;font-weight:600}
+.line{background:var(--card2);border-radius:10px;padding:10px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;min-height:40px;user-select:all}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button.copy,button.main{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:600;font-size:14px}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:10px;padding:8px 12px;font-weight:600;font-size:14px}
+.muted{color:var(--muted);font-size:13px}
+select,input{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+.tblwrap{overflow-x:auto;margin-top:8px}
+.long{color:var(--green);font-weight:700}.short{color:var(--red);font-weight:700}
+.pos{color:var(--green)}.neg{color:var(--red)}
+details summary{cursor:pointer;color:var(--accent);font-size:14px;margin-top:10px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:9}
+nav button{flex:1;background:none;border:0;color:var(--muted);padding:10px 0 12px;font-size:12px;font-weight:600}
+nav button span{display:block;font-size:20px;line-height:1.2}
+nav button.on{color:var(--accent)}
+.out{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.out:last-child{border:0}
+.out b{font-size:17px}
+.verdict{font-size:12px;font-weight:700;padding:2px 8px;border-radius:12px;margin-left:6px}
+.v-good{background:rgba(34,197,94,.15);color:var(--green)}
+.v-ok{background:rgba(250,204,21,.15);color:var(--yellow)}
+.v-warn{background:rgba(245,158,11,.15);color:var(--orange)}
+.v-bad{background:rgba(239,68,68,.15);color:var(--red)}
+.err{color:var(--red);font-size:13px;margin-top:8px;min-height:18px}
+.seg{display:flex;background:var(--card2);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;color:var(--muted);padding:9px;border-radius:8px;font-weight:700;font-size:14px}
+.seg button.on.L{background:var(--green);color:#fff}.seg button.on.S{background:var(--red);color:#fff}
+.seg button.on.M{background:var(--accent);color:#fff}
+.hist{font-size:12.5px}
+.hist .h{padding:8px 0;border-bottom:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+.freq span{display:inline-block;background:var(--card2);border-radius:8px;padding:3px 8px;margin:3px 3px 0 0;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Daily Scan</h1>
+  <button class="iconbtn" id="refreshBtn" aria-label="Refresh">⟳</button>
+  <button class="iconbtn" id="setBtn" aria-label="Settings" style="display:none">⚙️</button>
+  <button class="iconbtn" id="themeBtn" aria-label="Theme">🌓</button>
+</header>
+
+<main>
+<!-- ======================= SCAN TAB ======================= -->
+<section class="tab on" id="t-scan">
+  <div class="card">
+    <label style="margin-top:0">Scan date (last 30 trading days)</label>
+    <select id="dateSel"></select>
+    <div class="muted" id="scanInfo" style="margin-top:8px">Loading…</div>
+  </div>
+  <div id="lists"></div>
+  <div class="card">
+    <h2>30-day repeaters</h2>
+    <div class="muted">Stocks that showed up most often in the last 30 scans.</div>
+    <div id="freq" class="freq" style="margin-top:8px"><button class="ghost" id="freqBtn">Load 30-day summary</button></div>
+  </div>
+  <p class="muted" style="text-align:center">End-of-day NSE data. For learning and screening only, not investment advice.</p>
+</section>
+
+<!-- ======================= SPREAD TAB ======================= -->
+<section class="tab" id="t-spread">
+  <div class="card">
+    <h2>Bid / Ask Spread + ATRP</h2>
+    <div class="grid2">
+      <div><label>Bid price</label><input id="sp-bid" type="number" inputmode="decimal" step="any"></div>
+      <div><label>Ask price</label><input id="sp-ask" type="number" inputmode="decimal" step="any"></div>
+    </div>
+    <label>ATR (5-minute chart)</label><input id="sp-atr" type="number" inputmode="decimal" step="any">
+    <label>Symbol (optional, for history)</label><input id="sp-sym" type="text" autocapitalize="characters">
+    <div class="row" style="margin-top:12px"><button class="main" id="sp-calc">Calculate</button><button class="ghost" id="sp-clear">CLEAR</button></div>
+    <div class="err" id="sp-err"></div>
+  </div>
+  <div class="card" id="sp-out" style="display:none"></div>
+  <div class="card">
+    <h2>History <span class="badge" id="sp-count">0</span></h2>
+    <div class="hist" id="sp-hist"></div>
+    <button class="ghost" id="sp-hclear" style="margin-top:10px">Clear history</button>
+  </div>
+</section>
+
+<!-- ======================= ENTRY-EXIT TAB ======================= -->
+<section class="tab" id="t-ee">
+  <div class="card">
+    <h2>Entry-Exit Calculator</h2>
+    <label style="margin-top:0">Trade type</label>
+    <div class="seg" id="ee-type"><button class="on L" data-v="LONG">LONG / BUY</button><button data-v="SHORT">SHORT / SELL</button></div>
+    <div class="grid2">
+      <div><label>Number of shares</label><input id="ee-qty" type="number" inputmode="numeric"></div>
+      <div><label>Entry price (Rs)</label><input id="ee-entry" type="number" inputmode="decimal" step="any"></div>
+    </div>
+    <label>Margin</label>
+    <div class="seg" id="ee-margin"><button data-v="1">1x</button><button data-v="2">2x</button><button class="on M" data-v="5">5x</button></div>
+    <div class="grid2">
+      <div><label>Stop loss (% of capital employed)</label><input id="ee-sl" type="number" inputmode="decimal" step="any" value="3"></div>
+      <div><label>Target (% of capital employed)</label><input id="ee-tg" type="number" inputmode="decimal" step="any" value="6"></div>
+    </div>
+    <label>Symbol (optional)</label><input id="ee-sym" type="text" autocapitalize="characters">
+    <div class="row" style="margin-top:12px"><button class="main" id="ee-calc">Calculate</button><button class="ghost" id="ee-clear">CLEAR</button></div>
+    <div class="err" id="ee-err"></div>
+  </div>
+  <div class="card" id="ee-out" style="display:none"></div>
+  <div class="card">
+    <h2>History <span class="badge" id="ee-count">0</span></h2>
+    <div class="hist" id="ee-hist"></div>
+    <button class="ghost" id="ee-hclear" style="margin-top:10px">Clear history</button>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="on" data-tab="scan"><span>📊</span>Scan</button>
+  <button data-tab="spread"><span>↔️</span>Spread</button>
+  <button data-tab="ee"><span>🎯</span>Entry-Exit</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),1400); }
+function copy(text){
+  if(window.AndroidBridge){ try{ AndroidBridge.copy(text); toast('Copied ✓'); return; }catch(e){} }
+  if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(()=>toast('Copied ✓'), ()=>fallback()); }
+  else fallback();
+  function fallback(){ const t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select();
+    try{ document.execCommand('copy'); toast('Copied ✓'); }catch(e){ toast('Copy failed'); } t.remove(); }
+}
+const fmt = (n, d=2) => Number(n).toLocaleString('en-IN', {minimumFractionDigits:d, maximumFractionDigits:d});
+const cls = n => n > 0 ? 'pos' : n < 0 ? 'neg' : '';
+
+/* ---------- theme + tabs ---------- */
+if(store.get('theme','dark') === 'light') document.body.classList.add('light');
+$('themeBtn').onclick = () => { document.body.classList.toggle('light'); store.set('theme', document.body.classList.contains('light') ? 'light' : 'dark'); };
+const titles = {scan:'Daily Scan', spread:'Spread + ATRP', ee:'Entry-Exit'};
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.tab));
+  $('title').textContent = titles[b.dataset.tab]; store.set('tab', b.dataset.tab); window.scrollTo(0,0);
+});
+const lastTab = store.get('tab','scan'); if(lastTab !== 'scan') document.querySelector(`nav button[data-tab="${lastTab}"]`).click();
+
+/* ======================= SCAN ======================= */
+let scanDates = [];
+const IS_APP = !!window.AndroidBridge;
+function dataBase(){ return IS_APP ? store.get('dataBase','') : ''; }
+async function getJSON(url){
+  const key = 'cache:' + url;
+  try{
+    const r = await fetch(dataBase() + url + '?t=' + Date.now(), {cache:'no-store'});
+    if(!r.ok) throw new Error(r.status);
+    const j = await r.json(); store.set(key, j); return j;
+  }catch(e){ const c = store.get(key, null); if(c){ offline = true; return c; } throw e; }
+}
+let offline = false;
+function setupCard(msg){
+  const cur = store.get('dataBase','');
+  const user = (cur.match(/https:\/\/([^.]+)\.github\.io/)||[])[1] || '';
+  $('lists').innerHTML = `<div class="card"><h2>Connect your scan</h2>
+    <div class="muted">${msg||'Enter the GitHub username where you uploaded daily-scan.'}</div>
+    <label>GitHub username</label><input id="ghUser" type="text" autocapitalize="none" autocorrect="off" value="${user}" placeholder="e.g. sheldon-trader">
+    <label>Repository name</label><input id="ghRepo" type="text" autocapitalize="none" value="${(cur.split('/')[3])||'daily-scan'}">
+    <div class="row" style="margin-top:12px"><button class="main" id="ghSave">Save & load</button></div></div>`;
+  $('ghSave').onclick = () => {
+    const u = $('ghUser').value.trim().toLowerCase(), r = $('ghRepo').value.trim() || 'daily-scan';
+    if(!u){ toast('Enter your username'); return; }
+    store.set('dataBase', `https://${u}.github.io/${r}/`); initScan();
+  };
+}
+
+function listCard(title, syms, extraBtn, after){
+  const line = syms.join(',');
+  const id = 'c' + Math.random().toString(36).slice(2,8);
+  setTimeout(() => { const b=$(id); if(b) b.onclick = () => copy(line); }, 0);
+  return `<div class="card"><h2>${title} <span class="badge">${syms.length}</span></h2>
+    <div class="line">${line || '<span class="muted">No stocks passed today</span>'}</div>
+    <div class="row" style="margin-top:10px">${syms.length ? `<button class="copy" id="${id}">Copy</button>` : ''}${extraBtn||''}</div>${after||''}</div>`;
+}
+function table(rows, withSide){
+  if(!rows.length) return '';
+  return `<details><summary>Show details</summary><div class="tblwrap"><table>
+  <tr><th>Symbol</th>${withSide?'<th>Side</th>':''}<th>Close</th><th>Chg%</th><th>Gap%</th><th>ATR%</th><th>RVol</th><th>₹ Cr</th><th>1M%</th></tr>
+  ${rows.map(r => `<tr><td>${r.sym}</td>${withSide?`<td class="${r.side==='LONG'?'long':'short'}">${r.side}</td>`:''}
+  <td>${fmt(r.close)}</td><td class="${cls(r.chg)}">${fmt(r.chg)}</td><td class="${cls(r.gap)}">${fmt(r.gap)}</td>
+  <td>${fmt(r.atrp)}</td><td>${fmt(r.rvol,1)}x</td><td>${fmt(r.val,0)}</td><td class="${cls(r.ret1m)}">${fmt(r.ret1m,1)}</td></tr>`).join('')}
+  </table></div></details>`;
+}
+async function loadScan(d){
+  $('lists').innerHTML = '<div class="card muted">Loading…</div>';
+  try{
+    const s = await getJSON(`data/scans/${d}.json`);
+    const dt = new Date(s.date + 'T00:00:00');
+    $('scanInfo').textContent = `${offline?'⚠️ Offline – showing saved copy · ':''}Data for ${dt.toDateString()} · ${s.universe} stocks checked · updated ${s.generated}`;
+    const l1 = s.list1.map(r => r.sym), A = s.watchA.map(r => r.sym), B = s.watchB.map(r => r.sym);
+    const abId = 'ab' + Date.now();
+    setTimeout(()=>{ const b=$(abId); if(b) b.onclick=()=>copy(A.concat(B).join(',')); },0);
+    const longs = s.list1.filter(r=>r.side==='LONG').length;
+    $('lists').innerHTML =
+      listCard('List 1 · Liquidity scan', l1, '', `<div class="muted" style="margin-top:6px">${longs} long · ${l1.length-longs} short</div>${table(s.list1,true)}`) +
+      listCard('List 2 · Watchlist A', A, B.length ? `<button class="ghost" id="${abId}">Copy A + B</button>` : '', table(s.watchA)) +
+      listCard('List 2 · Watchlist B', B, '', table(s.watchB)) +
+      listCard('In both lists', s.overlap);
+  }catch(e){
+    $('lists').innerHTML = '<div class="card">Could not load this scan. Check your internet and try again.</div>';
+  }
+}
+async function initScan(){
+  if(IS_APP && !store.get('dataBase','')){ $('scanInfo').textContent = 'Setup needed'; setupCard(); return; }
+  try{
+    const idx = await getJSON('data/index.json');
+    scanDates = idx.dates;
+    $('dateSel').innerHTML = scanDates.map((d,i) => {
+      const t = new Date(d + 'T00:00:00');
+      return `<option value="${d}">${t.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}${i===0?'  (latest)':''}</option>`;
+    }).join('');
+    $('dateSel').onchange = e => loadScan(e.target.value);
+    if(scanDates.length) loadScan(scanDates[0]); else $('scanInfo').textContent = 'No scans yet. The first run happens tonight after market close.';
+  }catch(e){
+    $('scanInfo').textContent = 'No scan data found.';
+    if(IS_APP) setupCard('Could not reach your scan website. Check internet, the username, and that the first GitHub run has finished.');
+    else $('lists').innerHTML = '<div class="card">Run the "Daily scan" workflow once on GitHub.</div>';
+  }
+}
+$('freqBtn').onclick = async () => {
+  $('freq').innerHTML = '<span class="muted">Loading 30 scans…</span>';
+  const count = {};
+  const all = await Promise.all(scanDates.map(d => getJSON(`data/scans/${d}.json`).catch(()=>null)));
+  all.filter(Boolean).forEach(s => {
+    new Set([...s.list1, ...s.watchA, ...s.watchB].map(r => r.sym)).forEach(sym => count[sym] = (count[sym]||0) + 1);
+  });
+  const top = Object.entries(count).sort((a,b) => b[1]-a[1]).slice(0, 25);
+  if(!top.length){ $('freq').innerHTML = '<span class="muted">Not enough history yet.</span>'; return; }
+  const line = top.map(t => t[0]).join(',');
+  $('freq').innerHTML = top.map(([s,n]) => `<span>${s} <b>${n}</b></span>`).join('') +
+    `<div class="row" style="margin-top:10px"><button class="copy" id="freqCopy">Copy top 25</button></div>`;
+  $('freqCopy').onclick = () => copy(line);
+};
+if(IS_APP) $('setBtn').style.display='';
+$('setBtn').onclick = () => { document.querySelector('nav button[data-tab="scan"]').click(); setupCard('Change where the app reads your scan from.'); };
+$('refreshBtn').onclick = () => { offline = false; toast('Refreshing…'); initScan(); };
+initScan();
+
+/* ======================= SPREAD + ATRP ======================= */
+function spreadVerdict(p){ return p <= 0.05 ? ['Preferred','v-good'] : p <= 0.15 ? ['Acceptable','v-ok'] : ['Avoid','v-bad']; }
+function atrpVerdict(p){
+  if(p < 0.25) return ['Too slow','v-bad'];
+  if(p < 0.30) return ['Slightly slow','v-ok'];
+  if(p <= 0.40) return ['Ideal (0.30–0.40)','v-good'];
+  if(p <= 0.50) return ['OK','v-ok'];
+  return ['Be careful','v-warn'];
+}
+function ratioVerdict(r){
+  if(r < 20) return ['Excellent','v-good'];
+  if(r < 30) return ['Good','v-good'];
+  if(r < 40) return ['Caution','v-ok'];
+  if(r <= 50) return ['Poor','v-warn'];
+  return ['Usually avoid','v-bad'];
+}
+const vb = v => `<span class="verdict ${v[1]}">${v[0]}</span>`;
+function spRender(h){
+  $('sp-count').textContent = h.length;
+  $('sp-hist').innerHTML = h.length ? h.map(x => `<div class="h"><b>${x.sym||'—'}</b> · ${x.t}<br>
+    Bid ${x.bid} / Ask ${x.ask} · Spread ${fmt(x.sp,3)}% ${vb(spreadVerdict(x.sp))} · ATRP ${fmt(x.atrp,3)}% · S/A ${fmt(x.ratio,1)}% ${vb(ratioVerdict(x.ratio))}</div>`).join('')
+    : '<span class="muted">No calculations yet.</span>';
+}
+$('sp-calc').onclick = () => {
+  const bid = parseFloat($('sp-bid').value), ask = parseFloat($('sp-ask').value), atr = parseFloat($('sp-atr').value);
+  $('sp-err').textContent = '';
+  if(!(bid > 0) || !(ask > 0) || !(atr > 0)){ $('sp-err').textContent = 'Bid, Ask and ATR must all be greater than 0.'; return; }
+  if(ask < bid){ $('sp-err').textContent = 'Ask must be equal to or higher than Bid.'; return; }
+  const mid = (bid + ask) / 2, spread = ask - bid, sp = spread / mid * 100, atrp = atr / mid * 100, ratio = spread / atr * 100;
+  $('sp-out').style.display = 'block';
+  $('sp-out').innerHTML = `<h2>Result</h2>
+    <div class="out"><span>Spread</span><b>₹${fmt(spread,2)}</b></div>
+    <div class="out"><span>Spread %</span><span><b>${fmt(sp,3)}%</b>${vb(spreadVerdict(sp))}</span></div>
+    <div class="out"><span>5-min ATRP %</span><span><b>${fmt(atrp,3)}%</b>${vb(atrpVerdict(atrp))}</span></div>
+    <div class="out"><span>Spread / ATR</span><span><b>${fmt(ratio,1)}%</b>${vb(ratioVerdict(ratio))}</span></div>`;
+  const h = store.get('spHist', []);
+  h.unshift({sym: $('sp-sym').value.trim().toUpperCase(), bid, ask, atr, sp, atrp, ratio, t: new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})});
+  store.set('spHist', h.slice(0, 100)); spRender(h.slice(0, 100));
+};
+$('sp-clear').onclick = () => { ['sp-bid','sp-ask','sp-atr','sp-sym'].forEach(i => $(i).value=''); $('sp-out').style.display='none'; $('sp-err').textContent=''; };
+$('sp-hclear').onclick = () => { if(confirmClear()){ store.set('spHist', []); spRender([]); } };
+spRender(store.get('spHist', []));
+
+/* ======================= ENTRY-EXIT ======================= */
+let eeType = 'LONG', eeMargin = 5;
+function seg(id, cb){ document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
+  document.querySelectorAll(`#${id} button`).forEach(x => x.className = '');
+  b.className = 'on ' + (id === 'ee-type' ? (b.dataset.v === 'LONG' ? 'L' : 'S') : 'M'); cb(b.dataset.v); }); }
+seg('ee-type', v => eeType = v);
+seg('ee-margin', v => eeMargin = Number(v));
+function eeRender(h){
+  $('ee-count').textContent = h.length;
+  $('ee-hist').innerHTML = h.length ? h.map(x => `<div class="h"><b class="${x.type==='LONG'?'long':'short'}">${x.type}</b> <b>${x.sym||''}</b> · ${x.t}<br>
+    ${x.qty} sh @ ₹${fmt(x.entry)} · ${x.margin}x · SL <span class="neg">₹${fmt(x.slp)}</span> · Target <span class="pos">₹${fmt(x.tgp)}</span></div>`).join('')
+    : '<span class="muted">No calculations yet.</span>';
+}
+$('ee-calc').onclick = () => {
+  const qty = parseInt($('ee-qty').value), entry = parseFloat($('ee-entry').value);
+  const slPct = parseFloat($('ee-sl').value), tgPct = parseFloat($('ee-tg').value);
+  $('ee-err').textContent = '';
+  if(!(qty > 0) || !(entry > 0)){ $('ee-err').textContent = 'Enter number of shares and entry price (both above 0).'; return; }
+  if(!(slPct > 0) || !(tgPct > 0)){ $('ee-err').textContent = 'SL % and Target % must be above 0.'; return; }
+  const used = qty * entry, employed = used / eeMargin;
+  const slAmt = employed * slPct / 100, tgAmt = employed * tgPct / 100;
+  const slPts = slAmt / qty, tgPts = tgAmt / qty;
+  const slp = eeType === 'LONG' ? entry - slPts : entry + slPts;
+  const tgp = eeType === 'LONG' ? entry + tgPts : entry - tgPts;
+  $('ee-out').style.display = 'block';
+  $('ee-out').innerHTML = `<h2>Result · <span class="${eeType==='LONG'?'long':'short'}">${eeType}</span></h2>
+    <div class="out"><span>Number of shares</span><b style="color:var(--yellow)">${qty}</b></div>
+    <div class="out"><span>Capital used (shares × entry)</span><b>₹${fmt(used)}</b></div>
+    <div class="out"><span>Capital employed (÷ ${eeMargin}x margin)</span><b>₹${fmt(employed)}</b></div>
+    <div class="out"><span>Stop loss point</span><b style="color:var(--red)">₹${fmt(slp)}</b></div>
+    <div class="out"><span>Target exit point</span><b style="color:var(--green)">₹${fmt(tgp)}</b></div>
+    <div class="out"><span>Risk (${slPct}%) / Reward (${tgPct}%)</span><b><span class="neg">₹${fmt(slAmt)}</span> / <span class="pos">₹${fmt(tgAmt)}</span></b></div>
+    <div class="out"><span>Move needed</span><span class="muted">SL ${fmt(slPts)} pts (${fmt(slPts/entry*100)}%) · TG ${fmt(tgPts)} pts (${fmt(tgPts/entry*100)}%)</span></div>`;
+  const h = store.get('eeHist', []);
+  h.unshift({type: eeType, sym: $('ee-sym').value.trim().toUpperCase(), qty, entry, margin: eeMargin, slp, tgp,
+    t: new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})});
+  store.set('eeHist', h.slice(0, 20)); eeRender(h.slice(0, 20));
+};
+$('ee-clear').onclick = () => { ['ee-qty','ee-entry','ee-sym'].forEach(i => $(i).value=''); $('ee-sl').value=3; $('ee-tg').value=6; $('ee-out').style.display='none'; $('ee-err').textContent=''; };
+$('ee-hclear').onclick = () => { if(confirmClear()){ store.set('eeHist', []); eeRender([]); } };
+eeRender(store.get('eeHist', []));
+
+let clearArmed = 0;
+function confirmClear(){ if(Date.now() - clearArmed < 3000){ clearArmed = 0; return true; } clearArmed = Date.now(); toast('Tap again to clear'); return false; }
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
