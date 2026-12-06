@@ -4,8 +4,8 @@ Daily NSE scan for Sheldon.
 2. Calculates List 1, Watchlist A/B (List 2) and the overlap.
 3. Saves results for the website (last 30 trading days).
 
-Run:  python scanner/scan.py            (normal daily run)
-      python scanner/scan.py --rebuild  (recalculate all 30 days)
+Run:  python scan.py            (normal daily run)
+      python scan.py --rebuild  (recalculate all 30 days)
 """
 import io
 import json
@@ -22,9 +22,9 @@ import requests
 sys.path.insert(0, os.path.dirname(__file__))
 import config as C  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PRICE_DIR = os.path.join(ROOT, "data", "prices")
-OUT_DIR = os.path.join(ROOT, "docs", "data")
+ROOT = os.path.dirname(os.path.abspath(__file__))   # all files sit in the main folder
+PRICE_DIR = os.path.join(ROOT, "prices")
+OUT_DIR = os.path.join(ROOT, "data")
 SCAN_DIR = os.path.join(OUT_DIR, "scans")
 IST = timezone(timedelta(hours=5, minutes=30))
 
