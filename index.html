@@ -61,14 +61,31 @@ nav button.on{color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
 .toast.show{opacity:1}
 .freq span{display:inline-block;background:var(--card2);border-radius:8px;padding:3px 8px;margin:3px 3px 0 0;font-size:13px}
+#login{display:none;position:fixed;inset:0;z-index:50;background:var(--bg);align-items:center;justify-content:center;padding:20px}
+body.locked #login{display:flex}
+body.locked header,body.locked main,body.locked nav{display:none}
+#login .card{width:100%;max-width:380px}
+#login h2{font-size:20px;justify-content:center}
+.chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:var(--muted)}
+.chk input{width:auto}
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="login"><div class="card">
+  <h2>🔒 Daily Scan</h2>
+  <div class="muted" style="text-align:center">Members only. Please log in.</div>
+  <label>Login ID</label><input id="lg-id" type="text" autocapitalize="none" autocorrect="off" autocomplete="username">
+  <label>Password</label><input id="lg-pw" type="password" autocomplete="current-password">
+  <label class="chk"><input id="lg-rem" type="checkbox" checked> Keep me logged in on this device</label>
+  <div style="margin-top:14px"><button class="main" id="lg-btn" style="width:100%">Log in</button></div>
+  <div class="err" id="lg-err" style="text-align:center"></div>
+</div></div>
 <header>
   <h1 id="title">Daily Scan</h1>
   <button class="iconbtn" id="refreshBtn" aria-label="Refresh">⟳</button>
   <button class="iconbtn" id="setBtn" aria-label="Settings" style="display:none">⚙️</button>
   <button class="iconbtn" id="themeBtn" aria-label="Theme">🌓</button>
+  <button class="iconbtn" id="logoutBtn" aria-label="Log out" style="display:none">⏏</button>
 </header>
 
 <main>
@@ -182,9 +199,67 @@ async function getJSON(url){
   try{
     const r = await fetch(dataBase() + url + '?t=' + Date.now(), {cache:'no-store'});
     if(!r.ok) throw new Error(r.status);
-    const j = await r.json(); store.set(key, j); return j;
-  }catch(e){ const c = store.get(key, null); if(c){ offline = true; return c; } throw e; }
+    const j = await r.json(); store.set(key, j); return await openBox(j);
+  }catch(e){ const c = store.get(key, null); if(c){ offline = true; return await openBox(c); } throw e; }
 }
+/* ---------- login lock ---------- */
+let dataKey = null;
+const unb64 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+async function openBox(j){
+  if(!j || !j.locked) return j;
+  if(!dataKey) throw new Error('locked');
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv: unb64(j.iv)}, dataKey, unb64(j.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function tryLogin(id, pw, keys){
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(id.trim().toLowerCase() + ':' + pw), 'PBKDF2', false, ['deriveKey']);
+  for(const u of keys.users){
+    try{
+      const kek = await crypto.subtle.deriveKey({name:'PBKDF2', salt: unb64(u.salt), iterations: keys.rounds, hash:'SHA-256'},
+        base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+      const raw = await crypto.subtle.decrypt({name:'AES-GCM', iv: unb64(u.iv)}, kek, unb64(u.wk));
+      return await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    }catch(e){}
+  }
+  return null;
+}
+async function getKeys(){
+  try{ const r = await fetch('data/keys.json?t=' + Date.now(), {cache:'no-store'});
+       if(r.status === 404) return 'none';
+       if(!r.ok) throw 0; const k = await r.json(); store.set('keysCache', k); return k; }
+  catch(e){ return store.get('keysCache', 'none'); }
+}
+function unlockUI(){ document.body.classList.remove('locked'); initScan(); }
+async function startApp(){
+  const keys = await getKeys();
+  if(keys === 'none'){ unlockUI(); return; }
+  $('logoutBtn').style.display = '';
+  const saved = store.get('login', null);
+  if(saved){
+    dataKey = await tryLogin(saved.id, atob(saved.p), keys);
+    if(dataKey){ unlockUI(); return; }
+    store.set('login', null);
+  }
+  const go = async () => {
+    const id = $('lg-id').value, pw = $('lg-pw').value;
+    $('lg-err').textContent = '';
+    if(!id || !pw){ $('lg-err').textContent = 'Enter login ID and password.'; return; }
+    $('lg-btn').textContent = 'Checking…';
+    dataKey = await tryLogin(id, pw, keys);
+    $('lg-btn').textContent = 'Log in';
+    if(!dataKey){ $('lg-err').textContent = 'Wrong login ID or password.'; $('lg-pw').value=''; return; }
+    if($('lg-rem').checked) store.set('login', {id: id.trim().toLowerCase(), p: btoa(pw)});
+    $('lg-pw').value = ''; unlockUI();
+  };
+  $('lg-btn').onclick = go;
+  $('lg-pw').onkeydown = e => { if(e.key === 'Enter') go(); };
+}
+$('logoutBtn') && ($('logoutBtn').onclick = () => {
+  store.set('login', null); dataKey = null;
+  Object.keys(localStorage).filter(k => k.startsWith('cache:')).forEach(k => { try{ localStorage.removeItem(k); }catch(e){} });
+  location.reload();
+});
 let offline = false;
 function setupCard(msg){
   const cur = store.get('dataBase','');
@@ -271,7 +346,7 @@ $('freqBtn').onclick = async () => {
 if(IS_APP) $('setBtn').style.display='';
 $('setBtn').onclick = () => { document.querySelector('nav button[data-tab="scan"]').click(); setupCard('Change where the app reads your scan from.'); };
 $('refreshBtn').onclick = () => { offline = false; toast('Refreshing…'); initScan(); };
-initScan();
+startApp();
 
 /* ======================= SPREAD + ATRP ======================= */
 function spreadVerdict(p){ return p <= 0.05 ? ['Preferred','v-good'] : p <= 0.15 ? ['Acceptable','v-ok'] : ['Avoid','v-bad']; }

@@ -19,6 +19,53 @@ from datetime import date, datetime, timedelta, timezone
 import pandas as pd
 import requests
 
+# ---------- login / encryption ----------
+# Users come from the GitHub secret SCAN_USERS, one "loginid:password" per line.
+# If it is empty, results are saved without a lock (old behaviour).
+import base64
+import hashlib
+import secrets
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+except ImportError:
+    AESGCM = None
+PBKDF2_ROUNDS = 200000
+
+
+def _users():
+    raw = os.environ.get("SCAN_USERS", "")
+    out = []
+    for line in raw.replace(",", "\n").splitlines():
+        line = line.strip()
+        if ":" in line:
+            uid, pw = line.split(":", 1)
+            if uid.strip() and pw:
+                out.append((uid.strip().lower(), pw))
+    return out
+
+
+_b64 = lambda b: base64.b64encode(b).decode()
+
+
+class Locker:
+    def __init__(self, users):
+        self.key = AESGCM.generate_key(bit_length=256)
+        self.entries = []
+        for uid, pw in users:
+            salt = secrets.token_bytes(16)
+            kek = hashlib.pbkdf2_hmac("sha256", f"{uid}:{pw}".encode(), salt, PBKDF2_ROUNDS, 32)
+            iv = secrets.token_bytes(12)
+            wk = AESGCM(kek).encrypt(iv, self.key, None)
+            self.entries.append({"salt": _b64(salt), "iv": _b64(iv), "wk": _b64(wk)})
+
+    def seal(self, obj):
+        iv = secrets.token_bytes(12)
+        ct = AESGCM(self.key).encrypt(iv, json.dumps(obj, separators=(",", ":")).encode(), None)
+        return {"locked": 1, "iv": _b64(iv), "ct": _b64(ct)}
+
+    def keyfile(self):
+        return {"rounds": PBKDF2_ROUNDS, "users": self.entries}
+
 sys.path.insert(0, os.path.dirname(__file__))
 import config as C  # noqa: E402
 
@@ -263,6 +310,16 @@ def main():
     usable = dates[21:]  # need 21 prior days for averages
     targets = usable[-C.HISTORY_DAYS_KEPT:]
     os.makedirs(SCAN_DIR, exist_ok=True)
+    users = _users()
+    locker = None
+    if users:
+        if AESGCM is None:
+            print("cryptography package missing - add it to requirements.txt")
+            sys.exit(1)
+        locker = Locker(users)
+        rebuild = True  # new key every run -> re-lock all files
+        print(f"Login lock ON for {len(users)} user(s)")
+    wrap = (lambda o: locker.seal(o)) if locker else (lambda o: o)
     done = {f[:10] for f in os.listdir(SCAN_DIR)}
     for d in targets:
         if d in done and not rebuild and d != targets[-1]:
@@ -270,7 +327,7 @@ def main():
         res = build_scan(px, d)
         if res:
             with open(os.path.join(SCAN_DIR, f"{d}.json"), "w") as f:
-                json.dump(res, f, separators=(",", ":"))
+                json.dump(wrap(res), f, separators=(",", ":"))
             print(f"  scan {d}: L1={len(res['list1'])} A={len(res['watchA'])} "
                   f"B={len(res['watchB'])} both={len(res['overlap'])}")
     keep = set(targets)
@@ -278,8 +335,14 @@ def main():
         if f[:10] not in keep:
             os.remove(os.path.join(SCAN_DIR, f))
     with open(os.path.join(OUT_DIR, "index.json"), "w") as f:
-        json.dump({"dates": sorted(keep, reverse=True),
-                   "updated": datetime.now(IST).strftime("%d %b %Y, %I:%M %p IST")}, f)
+        json.dump(wrap({"dates": sorted(keep, reverse=True),
+                        "updated": datetime.now(IST).strftime("%d %b %Y, %I:%M %p IST")}), f)
+    keys_path = os.path.join(OUT_DIR, "keys.json")
+    if locker:
+        with open(keys_path, "w") as f:
+            json.dump(locker.keyfile(), f)
+    elif os.path.exists(keys_path):
+        os.remove(keys_path)
     print("Done.")
 
 
