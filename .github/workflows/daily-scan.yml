@@ -20,6 +20,8 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt
       - run: python scan.py
+        env:
+          SCAN_USERS: ${{ secrets.SCAN_USERS }}
       - name: Save results
         run: |
           git config user.name "daily-scan-bot"
